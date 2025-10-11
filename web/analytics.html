@@ -1,0 +1,25 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Analytics</title><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="styles.css" /></head><body>
+<header><div><strong>Analytics</strong><nav><a href="index.html">Registry</a><a href="escrow.html">Escrow</a><a href="rental.html">Rental</a><a href="fractions.html">Fractions</a><a href="analytics.html" class="active">Analytics</a><a href="admin.html">Admin</a><a href="snapshots.html">Snapshots</a></nav></div></header>
+<div class="container">
+<section class="card">
+  <h2>Sales</h2>
+  <table class="table" id="sales"></table>
+</section>
+<section class="card">
+  <h2>Leases</h2>
+  <table class="table" id="leases"></table>
+</section>
+</div>
+<script>
+async function load(){
+  const s = await fetch('http://localhost:4000/api/analytics/sales').then(r=>r.json());
+  const l = await fetch('http://localhost:4000/api/analytics/leases').then(r=>r.json());
+  const st = document.getElementById('sales'); st.innerHTML='<tr><th>ID</th><th>Token</th><th>Buyer</th><th>Seller</th><th>Price</th><th>Tax</th><th>Time</th></tr>'+
+    s.map(x=>`<tr><td>${x.id}</td><td>${x.tokenId}</td><td>${x.buyer}</td><td>${x.seller}</td><td>${x.price}</td><td>${x.tax||''}</td><td>${new Date(x.ts).toLocaleString()}</td></tr>`).join('');
+  const lt = document.getElementById('leases'); lt.innerHTML='<tr><th>ID</th><th>Token</th><th>Landlord</th><th>Tenant</th><th>Rent</th><th>Active</th><th>Time</th></tr>'+
+    l.map(x=>`<tr><td>${x.id}</td><td>${x.tokenId}</td><td>${x.landlord}</td><td>${x.tenant}</td><td>${x.rent}</td><td>${x.active?'Yes':'No'}</td><td>${new Date(x.ts).toLocaleString()}</td></tr>`).join('');
+}
+load();
+</script>
+</body></html>
