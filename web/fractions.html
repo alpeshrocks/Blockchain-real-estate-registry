@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Fractions</title><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="styles.css" /><script src="https://unpkg.com/ethers@6.10.0/dist/ethers.umd.min.js"></script></head><body>
+<header><div><strong>Fractions</strong><nav><a href="index.html">Registry</a><a href="escrow.html">Escrow</a><a href="rental.html">Rental</a><a href="fractions.html" class="active">Fractions</a><a href="analytics.html">Analytics</a><a href="admin.html">Admin</a><a href="snapshots.html">Snapshots</a></nav></div><button id="connectBtn">Connect Wallet</button></header>
+<div class="container">
+<section class="card"><h2>Create Fractional Tokens</h2>
+<input id="pid" placeholder="Property Token ID"/>
+<input id="name" placeholder="Token Name (e.g., PROP-1 Shares)"/>
+<input id="symbol" placeholder="Symbol (e.g., P1S)"/>
+<input id="supply" placeholder="Initial Supply"/>
+<button id="fracBtn">Create Fractions</button><div id="fracStatus" class="small"></div></section>
+</div>
+<script type="module">
+import addrs from './addresses.json' assert { type: 'json' };
+const provider = new ethers.BrowserProvider(window.ethereum); let signer;
+const abiFetch=(n)=>fetch(`../artifacts/contracts/${n}.sol/${n}.json`).then(r=>r.json());
+async function contract(n){ const abi=(await abiFetch(n)).abi; return new ethers.Contract(addrs[n], abi, signer); }
+document.getElementById('connectBtn').onclick = async()=>{ await provider.send("eth_requestAccounts", []); signer=await provider.getSigner(); document.getElementById('connectBtn').innerText='Connected'; };
+document.getElementById('fracBtn').onclick = async()=>{
+  const c=await contract('Fractionalizer'); const tx=await c.createFractions(
+    Number(document.getElementById('pid').value||0),
+    document.getElementById('name').value,
+    document.getElementById('symbol').value,
+    Number(document.getElementById('supply').value||0)
+  );
+  const rc=await tx.wait(); const ev=rc.logs.find(l=>l.fragment && l.fragment.name==='FractionCreated');
+  document.getElementById('fracStatus').innerText='Created token at '+ev.args[1];
+};
+</script></body></html>
