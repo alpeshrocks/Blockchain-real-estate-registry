@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Escrow</title><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="styles.css" /><script src="https://unpkg.com/ethers@6.10.0/dist/ethers.umd.min.js"></script></head><body>
+<header><div><strong>Escrow</strong><nav><a href="index.html">Registry</a><a href="escrow.html" class="active">Escrow</a><a href="rental.html">Rental</a><a href="fractions.html">Fractions</a><a href="analytics.html">Analytics</a><a href="admin.html">Admin</a><a href="snapshots.html">Snapshots</a></nav></div><button id="connectBtn">Connect Wallet</button></header>
+<div class="container">
+<section class="card"><h2>Create Deal</h2>
+<input id="tokenId" placeholder="Token ID"/>
+<input id="buyer" placeholder="Buyer Address"/>
+<input id="seller" placeholder="Seller Address"/>
+<input id="region" placeholder="Region Address"/>
+<input id="price" placeholder="Price (ETH)"/>
+<button id="dealBtn">Create Deal</button><div id="dealId" class="small"></div></section>
+<section class="card"><h2>Approvals</h2>
+<input id="dealIdApprove" placeholder="Deal ID (bytes32)"/>
+<select id="role"><option>buyer</option><option>seller</option><option>lender</option><option>government</option></select>
+<button id="approveBtn">Approve</button><div id="approveStatus" class="small"></div></section>
+<section class="card"><h2>Fund & Settle</h2>
+<input id="dealIdFund" placeholder="Deal ID (bytes32)"/>
+<input id="priceFund" placeholder="Price (ETH)"/>
+<button id="fundBtn">Fund</button> <button id="settleBtn">Settle</button>
+<div id="settleStatus" class="small"></div></section>
+</div>
+<script type="module">
+import addrs from './addresses.json' assert { type: 'json' };
+const provider = new ethers.BrowserProvider(window.ethereum); let signer;
+const abiFetch = (n)=>fetch(`../artifacts/contracts/${n}.sol/${n}.json`).then(r=>r.json());
+async function contract(n){ const abi=(await abiFetch(n)).abi; return new ethers.Contract(addrs[n], abi, signer); }
+document.getElementById('connectBtn').onclick = async()=>{ await provider.send("eth_requestAccounts", []); signer = await provider.getSigner(); document.getElementById('connectBtn').innerText='Connected'; };
+document.getElementById('dealBtn').onclick = async()=>{ const c=await contract('Escrow'); const tx=await c.createDeal(
+  document.getElementById('tokenId').value,
+  document.getElementById('buyer').value,
+  document.getElementById('seller').value,
+  document.getElementById('region').value,
+  ethers.parseEther(document.getElementById('price').value||"0")
+); const rc=await tx.wait(); const ev=rc.logs.find(l=>l.fragment && l.fragment.name==='DealCreated'); document.getElementById('dealId').innerText='Deal ID: '+ev.args[0]; };
+document.getElementById('approveBtn').onclick = async()=>{ const a=await contract('Approvals'); const tx=await a.approve(document.getElementById('dealIdApprove').value, document.getElementById('role').value); await tx.wait(); document.getElementById('approveStatus').innerText='Approved.';};
+document.getElementById('fundBtn').onclick = async()=>{ const e=await contract('Escrow'); const tx=await e.fund(document.getElementById('dealIdFund').value,{ value: ethers.parseEther(document.getElementById('priceFund').value||"0")}); await tx.wait(); document.getElementById('settleStatus').innerText='Funded.'; };
+document.getElementById('settleBtn').onclick = async()=>{ const e=await contract('Escrow'); const tx=await e.settle(document.getElementById('dealIdFund').value); await tx.wait(); document.getElementById('settleStatus').innerText='Settled.'; };
+</script></body></html>
