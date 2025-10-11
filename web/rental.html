@@ -1,0 +1,44 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Rental</title><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="styles.css" /><script src="https://unpkg.com/ethers@6.10.0/dist/ethers.umd.min.js"></script></head><body>
+<header><div><strong>Rental</strong><nav><a href="index.html">Registry</a><a href="escrow.html">Escrow</a><a href="rental.html" class="active">Rental</a><a href="fractions.html">Fractions</a><a href="analytics.html">Analytics</a><a href="admin.html">Admin</a><a href="snapshots.html">Snapshots</a></nav></div><button id="connectBtn">Connect Wallet</button></header>
+<div class="container">
+<section class="card"><h2>Create Lease</h2>
+<input id="tokenId" placeholder="Property Token ID"/>
+<input id="tenant" placeholder="Tenant Address"/>
+<input id="rent" placeholder="Rent per month (ETH)"/>
+<input id="start" placeholder="Start Timestamp (unix)"/>
+<input id="end" placeholder="End Timestamp (unix)"/>
+<button id="leaseBtn">Create Lease</button><div id="leaseId" class="small"></div></section>
+<section class="card"><h2>Pay Rent & End Lease</h2>
+<input id="leaseIdPay" placeholder="Lease ID (bytes32)"/>
+<input id="rentPay" placeholder="Rent (ETH)"/>
+<button id="payBtn">Pay Rent</button>
+<button id="endBtn">End Lease</button>
+<div id="leaseStatus" class="small"></div></section>
+</div>
+<script type="module">
+import addrs from './addresses.json' assert { type: 'json' };
+const provider = new ethers.BrowserProvider(window.ethereum); let signer;
+const abiFetch=(n)=>fetch(`../artifacts/contracts/${n}.sol/${n}.json`).then(r=>r.json());
+async function contract(n){ const abi=(await abiFetch(n)).abi; return new ethers.Contract(addrs[n], abi, signer); }
+document.getElementById('connectBtn').onclick = async()=>{ await provider.send("eth_requestAccounts", []); signer=await provider.getSigner(); document.getElementById('connectBtn').innerText='Connected'; };
+document.getElementById('leaseBtn').onclick = async()=>{
+  const c=await contract('RentalAgreement');
+  const tx=await c.createLease(
+    document.getElementById('tokenId').value,
+    document.getElementById('tenant').value,
+    ethers.parseEther(document.getElementById('rent').value||"0"),
+    Number(document.getElementById('start').value||Math.floor(Date.now()/1000)),
+    Number(document.getElementById('end').value||Math.floor(Date.now()/1000)+2592000)
+  );
+  const rc=await tx.wait(); const ev=rc.logs.find(l=>l.fragment && l.fragment.name==='LeaseCreated'); document.getElementById('leaseId').innerText='Lease ID: '+ev.args[0];
+};
+document.getElementById('payBtn').onclick = async()=>{
+  const c=await contract('RentalAgreement');
+  const tx=await c.payRent(document.getElementById('leaseIdPay').value, { value: ethers.parseEther(document.getElementById('rentPay').value||"0") });
+  await tx.wait(); document.getElementById('leaseStatus').innerText='Rent Paid.';
+};
+document.getElementById('endBtn').onclick = async()=>{
+  const c=await contract('RentalAgreement'); const tx=await c.endLease(document.getElementById('leaseIdPay').value); await tx.wait(); document.getElementById('leaseStatus').innerText='Lease Ended.';
+};
+</script></body></html>
