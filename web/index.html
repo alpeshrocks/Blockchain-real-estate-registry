@@ -1,0 +1,89 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Real Estate Chain — Pro</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://unpkg.com/ethers@6.10.0/dist/ethers.umd.min.js"></script>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>Real Estate Chain — Pro</strong>
+      <nav>
+        <a href="index.html" class="active">Registry</a>
+        <a href="escrow.html">Escrow</a>
+        <a href="rental.html">Rental</a>
+        <a href="fractions.html">Fractions</a>
+        <a href="analytics.html">Analytics</a>
+        <a href="admin.html">Admin</a>
+        <a href="snapshots.html">Snapshots</a>
+      </nav>
+    </div>
+    <button id="connectBtn">Connect Wallet</button>
+  </header>
+
+  <div class="container">
+    <section class="card">
+      <h2>Register Property</h2>
+      <input id="owner" placeholder="Owner address" />
+      <input id="lat" placeholder="Latitude e.g. 34.0522N" />
+      <input id="lng" placeholder="Longitude e.g. 118.2437W" />
+      <input id="doc" placeholder="Doc Hash (IPFS/Hash)" />
+      <input id="uri" placeholder="Token URI (ipfs://...)" />
+      <button id="registerBtn">Register</button>
+      <div id="registerStatus" class="small"></div>
+    </section>
+
+    <section class="card">
+      <h2>AI Valuation (Mock)</h2>
+      <div class="grid">
+        <div><input id="sqft" type="number" placeholder="Square Feet (e.g., 1200)"/></div>
+        <div><input id="bed" type="number" placeholder="Bedrooms"/></div>
+        <div><input id="bath" type="number" placeholder="Bathrooms"/></div>
+        <div><input id="year" type="number" placeholder="Year Built"/></div>
+      </div>
+      <button id="valBtn">Estimate</button>
+      <div id="valOut" class="small"></div>
+    </section>
+  </div>
+
+  <script type="module">
+    import addrs from './addresses.json' assert { type: 'json' };
+    const provider = new ethers.BrowserProvider(window.ethereum);
+    let signer;
+    const btn = document.getElementById('connectBtn');
+    btn.onclick = async () => {
+      await provider.send("eth_requestAccounts", []);
+      signer = await provider.getSigner();
+      btn.innerText = `Connected: ${await signer.getAddress()}`;
+    };
+    const abiFetch = (name) => fetch(`../artifacts/contracts/${name}.sol/${name}.json`).then(r=>r.json());
+    async function contract(name, address){ const abi=(await abiFetch(name)).abi; return new ethers.Contract(addrs[name], abi, signer); }
+    document.getElementById('registerBtn').onclick = async () => {
+      const c = await contract('PropertyRegistry', addrs.PropertyRegistry);
+      const tx = await c.registerProperty(
+        document.getElementById('owner').value,
+        document.getElementById('uri').value,
+        document.getElementById('lat').value,
+        document.getElementById('lng').value,
+        document.getElementById('doc').value
+      );
+      document.getElementById('registerStatus').innerText = 'Tx: '+tx.hash;
+      await tx.wait(); document.getElementById('registerStatus').innerText = 'Registered!';
+    };
+    document.getElementById('valBtn').onclick = async () => {
+      const payload = {
+        sqft: Number(document.getElementById('sqft').value||1200),
+        bedrooms: Number(document.getElementById('bed').value||2),
+        bathrooms: Number(document.getElementById('bath').value||1),
+        year: Number(document.getElementById('year').value||1999)
+      };
+      const res = await fetch('http://localhost:4000/api/valuation', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+      const data = await res.json();
+      document.getElementById('valOut').innerText = 'Estimated value: $'+data.estimateUSD.toLocaleString();
+    };
+  </script>
+</body>
+</html>
